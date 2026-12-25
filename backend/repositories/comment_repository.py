@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from bson import ObjectId
+from bson.errors import InvalidId
 
 from backend.core.logging import get_logger
 
@@ -35,20 +36,18 @@ class CommentRepository(BaseRepository):
         )
         try:
             filter_query = {"movie_id": ObjectId(movie_id)}
-            logger.debug(
-                f"CommentRepository.find_by_movie_id() converted movie_id to ObjectId: {movie_id}"
-            )
-            logger.debug(f"CommentRepository.find_by_movie_id() executing query: {filter_query}")
-            comments = await self._find_many(filter_query, **kwargs)
-            logger.debug(
-                f"CommentRepository.find_by_movie_id() found {len(comments)} comments for movie {movie_id}"
-            )
-            return [CommentResponse.from_dict(comment) for comment in comments]
-        except Exception as e:
+        except InvalidId as e:
             logger.error(
                 f"CommentRepository.find_by_movie_id() failed to convert movie_id to ObjectId: {movie_id}, error: {e}"
             )
             return []
+
+        logger.debug(f"CommentRepository.find_by_movie_id() executing query: {filter_query}")
+        comments = await self._find_many(filter_query, **kwargs)
+        logger.debug(
+            f"CommentRepository.find_by_movie_id() found {len(comments)} comments for movie {movie_id}"
+        )
+        return [CommentResponse.from_dict(comment) for comment in comments]
 
     async def find_by_email(self, email: str, **kwargs) -> list[CommentResponse]:
         """Find comments by email."""
