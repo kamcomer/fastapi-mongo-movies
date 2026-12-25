@@ -76,7 +76,8 @@ class DatabaseManager:
                         maxIdleTimeMS=30000,
                         connectTimeoutMS=settings.MONGODB_CONNECTION_TIMEOUT * 1000,
                         socketTimeoutMS=30000,
-                        serverSelectionTimeoutMS=10000,
+                        # Shorter than the 10 seconds the site waits, so it hears about an outage.
+                        serverSelectionTimeoutMS=5000,
                         retryWrites=True,
                         w="majority",
                         readPreference="secondaryPreferred",

@@ -28,6 +28,17 @@ class BaseRepository:
             raise ValueError("Collection name must be specified")
         return client[self.database_name][self.collection_name]
 
+    def _read_failed(self, operation: str, error: Exception) -> DatabaseError:
+        """Build the error for a failed read.
+
+        Reads raise instead of returning nothing, so that a database outage isn't
+        mistaken for an empty result. The site switches to its saved movies on a 500,
+        but not on a 404.
+        """
+        return DatabaseError(
+            f"Could not read from {self.collection_name}", details=str(error), operation=operation
+        )
+
     async def _find_by_id(self, id: str) -> dict[str, Any] | None:
         """Find a document by its ID using context manager."""
         logger.debug(f"BaseRepository._find_by_id() called for {self.collection_name} with id={id}")
@@ -58,12 +69,12 @@ class BaseRepository:
                         f"BaseRepository._find_by_id() no {self.collection_name} document found with query: {filter_query}"
                     )
                 return result
-            except DatabaseError as e:
+            except Exception as e:
                 logger.error(
                     f"BaseRepository._find_by_id() error finding {self.collection_name} by id {id}: {e}"
                 )
                 get_metrics().record_operation("find", self.collection_name, 0, False, filter_query)
-                return None
+                raise self._read_failed("find", e) from e
 
     async def _find_many(
         self,
@@ -128,7 +139,7 @@ class BaseRepository:
                 get_metrics().record_operation(
                     "find_many", self.collection_name, 0, False, filter_query
                 )
-                return []
+                raise self._read_failed("find_many", e) from e
 
     async def _find_distinct(
         self, field: str, filter_query: dict[str, Any] | None = None
@@ -168,7 +179,7 @@ class BaseRepository:
                 get_metrics().record_operation(
                     "distinct", self.collection_name, 0, False, {"field": field}
                 )
-                return []
+                raise self._read_failed("distinct", e) from e
 
     async def _create_one(self, document: dict[str, Any]) -> str | None:
         """Create a single document using context manager."""
