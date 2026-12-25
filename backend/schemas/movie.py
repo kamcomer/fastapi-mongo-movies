@@ -34,6 +34,19 @@ class MovieQuery(MongoQuery, BaseModel):
         None, description="Filter by last updated date"
     )
     year: int | None = Field(None, description="Filter by movie year")
+    # The frontend sends these four in camelCase.
+    min_year: int | None = Field(
+        None, alias="minYear", description="Earliest release year"
+    )
+    max_year: int | None = Field(
+        None, alias="maxYear", description="Latest release year"
+    )
+    min_rating: float | None = Field(
+        None, alias="minRating", description="Lowest IMDb rating"
+    )
+    max_rating: float | None = Field(
+        None, alias="maxRating", description="Highest IMDb rating"
+    )
     type: str | None = Field(None, description="Filter by movie type")
     search: str | None = Field(
         None, description="Search movies by text in title, plot, etc."

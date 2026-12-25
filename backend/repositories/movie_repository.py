@@ -29,6 +29,12 @@ class MovieRepository(BaseRepository):
             logger.debug("Skipping valid_poster filter - including all movies")
         return filter_query
 
+    @staticmethod
+    def _range(minimum: float | None, maximum: float | None) -> dict[str, float]:
+        """Build an inclusive MongoDB range, leaving out the limits that aren't set."""
+        limits = {"$gte": minimum, "$lte": maximum}
+        return {operator: limit for operator, limit in limits.items() if limit is not None}
+
     async def find_by_id(self, id: str, **kwargs) -> MovieResponse | None:
         """Find a movie by its ID."""
         logger.debug(f"MovieRepository.find_by_id() called with id={id}, kwargs={kwargs}")
@@ -154,6 +160,13 @@ class MovieRepository(BaseRepository):
         if kwargs.get("year"):
             filter_query["year"] = kwargs["year"]
             logger.debug(f"Added year filter: {kwargs['year']}")
+        elif year_range := self._range(kwargs.get("min_year"), kwargs.get("max_year")):
+            filter_query["year"] = year_range
+            logger.debug(f"Added year range filter: {year_range}")
+
+        if rating_range := self._range(kwargs.get("min_rating"), kwargs.get("max_rating")):
+            filter_query["imdb.rating"] = rating_range
+            logger.debug(f"Added rating range filter: {rating_range}")
 
         include_invalid_posters = kwargs.pop("include_invalid_posters", False)
         filter_query = self._add_valid_poster_filter(filter_query, include_invalid_posters)
