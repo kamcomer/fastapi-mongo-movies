@@ -54,6 +54,8 @@ async def get_movies(
     - **type**: Filter by movie type (e.g., 'movie', 'series')
     - **genres**: Filter by movie genres
     - **year**: Filter by release year
+    - **minYear**, **maxYear**: Filter by a range of release years
+    - **minRating**, **maxRating**: Filter by a range of IMDb ratings
     - **sort_by**: Field to sort by (title, year, released, runtime, num_mflix_comments, lastupdated, imdb.rating, imdb.votes, tomatoes.viewer.rating, tomatoes.critic.rating)
     - **sort_order**: Sort order 'asc' for ascending or 'desc' for descending (default: asc)
     - **limit**: Number of movies to return (default: 10)
@@ -76,6 +78,10 @@ async def get_movies(
             movie_type=query.type,
             genres=query.genres,
             year=query.year,
+            min_year=query.min_year,
+            max_year=query.max_year,
+            min_rating=query.min_rating,
+            max_rating=query.max_rating,
             limit=query.limit or DEFAULT_LIMIT,
             skip=query.skip or 0,
             include_invalid_posters=query.include_invalid_posters or False,

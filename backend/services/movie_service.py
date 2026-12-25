@@ -54,6 +54,10 @@ class MovieService:
         movie_type: str | None = None,
         genres: list[str] | None = None,
         year: int | None = None,
+        min_year: int | None = None,
+        max_year: int | None = None,
+        min_rating: float | None = None,
+        max_rating: float | None = None,
         limit: int = 10,
         skip: int = 0,
         include_invalid_posters: bool = False,
@@ -68,7 +72,9 @@ class MovieService:
 
         logger.debug(
             f"Getting movies with filters: movie_id={movie_id}, title={title}, "
-            f"type={movie_type}, genres={genres}, year={year}, limit={limit}, skip={skip}, "
+            f"type={movie_type}, genres={genres}, year={year}, "
+            f"min_year={min_year}, max_year={max_year}, min_rating={min_rating}, "
+            f"max_rating={max_rating}, limit={limit}, skip={skip}, "
             f"include_invalid_posters={include_invalid_posters}, sort_by={sort_by}, sort_order={sort_order}"
         )
 
@@ -78,6 +84,10 @@ class MovieService:
             movie_type=movie_type,
             genres=genres,
             year=year,
+            min_year=min_year,
+            max_year=max_year,
+            min_rating=min_rating,
+            max_rating=max_rating,
             limit=limit,
             skip=skip,
             include_invalid_posters=include_invalid_posters,
