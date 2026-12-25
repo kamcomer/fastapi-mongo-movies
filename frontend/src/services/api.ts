@@ -158,7 +158,7 @@ function processMovies(movies: Movie[]): Movie[] {
   const defaultImg = "https://thumbs.dreamstime.com/b/film-real-25021714.jpg";
 
   return movies.map((movie) => {
-    if (movie.poster && movie.valid_poster === true) {
+    if (movie.poster && movie.valid_poster !== false) {
       return movie;
     } else {
       return {

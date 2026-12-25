@@ -21,10 +21,15 @@ class MovieRepository(BaseRepository):
     def _add_valid_poster_filter(
         self, filter_query: dict[str, Any], include_invalid_posters: bool = False
     ) -> dict[str, Any]:
-        """Add valid_poster filter to ensure only movies with valid posters are returned."""
+        """Leave out movies that have no poster or whose poster is known to be broken.
+
+        Movies nobody has checked yet stay in. Otherwise a freshly loaded database,
+        where no movie has been checked, would look empty.
+        """
         if not include_invalid_posters:
-            filter_query["valid_poster"] = True
-            logger.debug("Added valid_poster=true filter to query")
+            filter_query["poster"] = {"$exists": True}
+            filter_query["valid_poster"] = {"$ne": False}
+            logger.debug("Added poster filters to query")
         else:
             logger.debug("Skipping valid_poster filter - including all movies")
         return filter_query

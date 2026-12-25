@@ -80,6 +80,20 @@ test.each<Api>(["down", "failing"])("uses the saved copy when the API is %s", as
   expect(getSourceState().source).toBe("saved");
 });
 
+test("shows posters unless they are known to be broken", async () => {
+  api = "up";
+  const { movieService } = load();
+  await movieService.fetchMovies();
+
+  const { valid_poster, ...unchecked } = liveMovie;
+  (global.fetch as jest.Mock).mockResolvedValueOnce(
+    reply(200, [unchecked, { ...liveMovie, valid_poster: false }]),
+  );
+  const [first, second] = await movieService.fetchMovies();
+  expect(first.poster).toBe(liveMovie.poster);
+  expect(second.poster).not.toBe(liveMovie.poster);
+});
+
 test("stops waiting for a sleeping API after 4 seconds", async () => {
   api = "asleep";
   const { movieService } = load();
