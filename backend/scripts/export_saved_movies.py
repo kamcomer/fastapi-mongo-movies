@@ -8,8 +8,8 @@ dataset, the same one the live database is loaded from, so movie ids match:
     curl -O https://atlas-education.s3.amazonaws.com/sampledata.archive
     cd backend && uv run python -m backend.scripts.export_saved_movies ../sampledata.archive
 
-Pass --skip-ids FILE to leave out movies whose posters no longer load
-(a JSON list of movie ids).
+Movies listed in broken_posters.json are left out because their poster links
+no longer load. Add ids there if more of them break.
 """
 
 import argparse
@@ -25,6 +25,7 @@ import bson
 ARCHIVE_MAGIC = 0x8199E26D
 TERMINATOR = -1
 
+BROKEN_POSTERS = Path(__file__).with_name("broken_posters.json")
 OUTPUT_DIR = Path(__file__).resolve().parents[2] / "frontend" / "public" / "saved"
 
 MOVIE_COUNT = 800
@@ -152,9 +153,8 @@ def _write(name: str, data: Any) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
-    parser.add_argument("--skip-ids", type=Path)
     args = parser.parse_args()
-    skip_ids = set(json.loads(args.skip_ids.read_text())) if args.skip_ids else set()
+    skip_ids = set(json.loads(BROKEN_POSTERS.read_text()))
 
     movies: list[dict[str, Any]] = []
     comments: list[dict[str, Any]] = []

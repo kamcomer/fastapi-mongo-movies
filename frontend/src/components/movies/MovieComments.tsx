@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Input, Button } from "../ui";
 import styles from "../../styles/components/movies/MovieComments.module.css";
 import { useMovieComments } from "../../hooks";
+import { useSourceState } from "../../services/dataSource";
 
 interface MovieCommentsProps {
   movieId?: string;
@@ -18,6 +19,7 @@ const MovieComments: React.FC<MovieCommentsProps> = ({ movieId = "" }) => {
     text: "",
   });
   const [submitting, setSubmitting] = useState(false);
+  const canPost = useSourceState().source !== "saved";
 
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -168,12 +170,14 @@ const MovieComments: React.FC<MovieCommentsProps> = ({ movieId = "" }) => {
           Comments {error ? "" : `(${comments.length})`}
         </h2>
         <p className={styles.commentsSubtitle}>
-          Join the discussion and share your thoughts
+          {canPost
+            ? "Join the discussion and share your thoughts"
+            : "Posting is paused while the live server is offline"}
         </p>
       </motion.div>
 
       {/* Comment Form */}
-      <motion.form
+      {canPost && <motion.form
         className={styles.commentForm}
         variants={formVariants}
         initial="hidden"
@@ -227,7 +231,7 @@ const MovieComments: React.FC<MovieCommentsProps> = ({ movieId = "" }) => {
         >
           Post Comment
         </Button>
-      </motion.form>
+      </motion.form>}
 
       {/* Comments List */}
       <AnimatePresence mode="wait">
@@ -279,7 +283,9 @@ const MovieComments: React.FC<MovieCommentsProps> = ({ movieId = "" }) => {
             <div className={styles.emptyIcon}>{"💬"}</div>
             <h3 className={styles.emptyTitle}>{"No comments yet"}</h3>
             <p className={styles.emptyMessage}>
-              {"Be the first to share your thoughts about this movie!"}
+              {canPost
+                ? "Be the first to share your thoughts about this movie!"
+                : "The saved selection has no comments for this movie."}
             </p>
             {error && (
               <motion.button

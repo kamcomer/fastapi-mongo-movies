@@ -42,6 +42,7 @@
   "proxy": "http://localhost:8000",
   "devDependencies": {
     "@playwright/test": "^1.58.2",
+    "@types/jest": "^27.5.2",
     "prettier": "3.8.1"
   }
 }
