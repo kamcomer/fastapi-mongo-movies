@@ -1,4 +1,4 @@
-"""The Top Rated and Recent pages rely on the year and rating ranges."""
+"""The filters behind the movie lists, such as Top Rated and Recent."""
 
 from unittest.mock import AsyncMock
 
@@ -40,3 +40,13 @@ def test_query_reads_the_names_the_frontend_sends():
 
     assert (query.min_rating, query.max_rating) == (8, 9.5)
     assert (query.min_year, query.max_year) == (2000, 2010)
+
+
+@pytest.mark.asyncio
+async def test_unchecked_posters_are_included_by_default(repository):
+    await repository.search_movies()
+
+    assert repository._find_many.call_args.args[0] == {
+        "poster": {"$exists": True},
+        "valid_poster": {"$ne": False},
+    }
