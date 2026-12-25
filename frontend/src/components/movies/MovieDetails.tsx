@@ -11,6 +11,7 @@ import styles from "../../styles/components/movies/MovieDetails.module.css";
 import { CenteredLoading } from "../ui/LoadingComponents";
 import MovieComments from "./MovieComments";
 import { useMovieById } from "../../hooks";
+import { NotInSavedCopyError } from "../../services/savedData";
 
 const MovieDetail: React.FC<{ name: string; value: string; item: any }> = ({
   name,
@@ -139,7 +140,13 @@ const MovieDetails: React.FC<MovieDetailsProps> = ({ id = "", movie: propMovie }
   }
 
   if (error) {
-    return <div className={styles.error}>Failed to load movie details</div>;
+    return (
+      <div className={styles.error}>
+        {error instanceof NotInSavedCopyError
+          ? "This movie isn't in the saved selection. It will be back when the live server is."
+          : "Failed to load movie details"}
+      </div>
+    );
   }
 
   if (!movie) {

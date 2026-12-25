@@ -1,49 +1,70 @@
 import { Movie, Comment } from "../types";
+import {
+  API_BASE_URL,
+  fetchWithLimit,
+  liveFailed,
+  resolveSource,
+} from "./dataSource";
+import { compare, savedData } from "./savedData";
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:8000";
-console.log(API_BASE_URL)
+/** How long a page waits for the live API before it uses the saved copy. */
+const REQUEST_LIMIT_MS = 10000;
+
+/**
+ * Reads from the live API, or from the saved copy when the API is asleep,
+ * too slow or failing. Errors about the request itself (4xx) still throw.
+ */
+async function read<T>(path: string, saved: () => Promise<T>): Promise<T> {
+  if ((await resolveSource()) === "saved") return saved();
+
+  let response: Response;
+  let body: string;
+  try {
+    response = await fetchWithLimit(`${API_BASE_URL}${path}`, REQUEST_LIMIT_MS, {
+      headers: { Accept: "application/json" },
+    });
+    body = await response.text();
+  } catch (error) {
+    console.warn("Live API didn't answer, using the saved copy:", error);
+    liveFailed();
+    return saved();
+  }
+
+  if (response.status >= 500) {
+    console.warn("Live API failed, using the saved copy:", response.status);
+    liveFailed();
+    return saved();
+  }
+  if (!response.ok) {
+    console.error("API Error:", response.status, body);
+    throw new Error(`HTTP error! status: ${response.status}, message: ${body}`);
+  }
+  return JSON.parse(body);
+}
+
+/** Builds a query string. Lists become repeated keys, and empty values are left out. */
+function toQuery(params: Record<string, any> = {}): string {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value === undefined || value === null) return;
+    (Array.isArray(value) ? value : [value]).forEach((item) =>
+      query.append(key, item.toString()),
+    );
+  });
+  return query.toString();
+}
+
+/** Movies with broken posters are left out unless a caller asks for them. */
+const movieQuery = (params?: Record<string, any>) =>
+  toQuery({ include_invalid_posters: false, ...params });
 
 export const movieService = {
   async fetchMovies(params?: Record<string, any>): Promise<Movie[]> {
-    const queryParams = new URLSearchParams();
-
-    // Always include include_invalid_posters=false unless explicitly set to true
-    const finalParams = { include_invalid_posters: false, ...params };
-
-    Object.entries(finalParams).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) {
-        // Handle array parameters (genres, cast, directors, etc.)
-        if (Array.isArray(value)) {
-          value.forEach((item) => {
-            queryParams.append(key, item.toString());
-          });
-        } else {
-          queryParams.append(key, value.toString());
-        }
-      }
-    });
-
-    const response = await fetch(
-      `${API_BASE_URL}/movies/?${queryParams.toString()}`,
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-      },
+    return processMovies(
+      await read(`/movies/?${movieQuery(params)}`, () =>
+        savedData.movies(params),
+      ),
     );
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("API Error:", response.status, errorText);
-      throw new Error(
-        `HTTP error! status: ${response.status}, message: ${errorText}`,
-      );
-    }
-
-    const data = await response.json();
-    return processMovies(data);
   },
 
   async getMovieByYear(year?: number, params?: {
@@ -53,43 +74,11 @@ export const movieService = {
     mod?: string;
     include_invalid_posters?: boolean;
   }): Promise<Movie[]> {
-    const queryParams = new URLSearchParams();
-
-    // Always include include_invalid_posters=false unless explicitly set to true
-    const finalParams = { include_invalid_posters: false, ...params };
-
-    Object.entries(finalParams).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) {
-        // Handle array parameters
-        if (Array.isArray(value)) {
-          value.forEach((item) => {
-            queryParams.append(key, item.toString());
-          });
-        } else {
-          queryParams.append(key, value.toString());
-        }
-      }
-    });
-
-    const response = await fetch(
-      `${API_BASE_URL}/movies/year/${year}/?${queryParams.toString()}`,
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-      });
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("API Error:", response.status, errorText);
-      throw new Error(
-        `HTTP error! status: ${response.status}, message: ${errorText}`,
-      );
-    }
-
-    const data = await response.json();
-    return processMovies(data);
+    return processMovies(
+      await read(`/movies/year/${year}?${movieQuery(params)}`, () =>
+        savedData.movies(params, compare("year", year, params?.mod)),
+      ),
+    );
   },
 
   async getMovieByRating(rating?: number, params?: {
@@ -99,63 +88,18 @@ export const movieService = {
     mod?: string;
     include_invalid_posters?: boolean;
   }): Promise<Movie[]> {
-    const queryParams = new URLSearchParams();
-
-    // Always include include_invalid_posters=false unless explicitly set to true
-    const finalParams = { include_invalid_posters: false, ...params };
-
-    Object.entries(finalParams).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) {
-        // Handle array parameters
-        if (Array.isArray(value)) {
-          value.forEach((item) => {
-            queryParams.append(key, item.toString());
-          });
-        } else {
-          queryParams.append(key, value.toString());
-        }
-      }
-    });
-
-    const response = await fetch(
-      `${API_BASE_URL}/movies/rating/${rating}/?${queryParams.toString()}`,
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-      });
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("API Error:", response.status, errorText);
-      throw new Error(
-        `HTTP error! status: ${response.status}, message: ${errorText}`,
-      );
-    }
-
-    const data = await response.json();
-    return processMovies(data);
+    return processMovies(
+      await read(`/movies/rating/${rating}?${movieQuery(params)}`, () =>
+        savedData.movies(params, compare("rating", rating, params?.mod)),
+      ),
+    );
   },
 
   async getMovieById(movieId: string): Promise<Movie> {
-    const response = await fetch(`${API_BASE_URL}/movies/${movieId}`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-    });
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("API Error:", response.status, errorText);
-      throw new Error(
-        `HTTP error! status: ${response.status}, message: ${errorText}`,
-      );
-    }
-
-    const data = await response.json();
-    return processMovies([data])[0];
+    const movie = await read(`/movies/${movieId}`, () =>
+      savedData.movieById(movieId),
+    );
+    return processMovies([movie])[0];
   },
 
   async getMovieByGenre(genre: string, params?: {
@@ -164,113 +108,27 @@ export const movieService = {
     limit?: number;
     include_invalid_posters?: boolean;
   }): Promise<Movie[]> {
-    const queryParams = new URLSearchParams();
-
-    // Always include include_invalid_posters=false unless explicitly set to true
-    const finalParams = { include_invalid_posters: false, ...params };
-
-    Object.entries(finalParams).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) {
-        // Handle array parameters
-        if (Array.isArray(value)) {
-          value.forEach((item) => {
-            queryParams.append(key, item.toString());
-          });
-        } else {
-          queryParams.append(key, value.toString());
-        }
-      }
-    });
-
-    const response = await fetch(`${API_BASE_URL}/movies/genres/${genre}/?${queryParams.toString()}`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-    });
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("API Error:", response.status, errorText);
-      throw new Error(
-        `HTTP error! status: ${response.status}, message: ${errorText}`,
-      );
-    }
-
-    const data = await response.json();
-    return processMovies(data);
+    return processMovies(
+      await read(`/movies/genres/${encodeURIComponent(genre)}?${movieQuery(params)}`, () =>
+        savedData.movies({ ...params, genre }),
+      ),
+    );
   },
 
   async getMovieGenres(): Promise<Array<string>> {
-    const response = await fetch(`${API_BASE_URL}/movies/genres`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-    });
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("API Error:", response.status, errorText);
-      throw new Error(
-        `HTTP error! status: ${response.status}, message: ${errorText}`,
-      );
-    }
-
-    return response.json();
+    return read("/movies/genres", savedData.genres);
   },
 
   async getMovieTypes(): Promise<Array<string>> {
-    const response = await fetch(`${API_BASE_URL}/movies/types`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-    });
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("API Error:", response.status, errorText);
-      throw new Error(
-        `HTTP error! status: ${response.status}, message: ${errorText}`,
-      );
-    }
-
-    return response.json();
+    return read("/movies/types", savedData.types);
   }
 };
 
 export const commentService = {
   async fetchComments(movie_id: string, params?: any): Promise<Comment[]> {
-
-    const queryParams = new URLSearchParams();
-
-    if (params) {
-      Object.entries(params).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) {
-          queryParams.append(key, value.toString());
-        }
-      });
-    }
-    const response = await fetch(
-      `${API_BASE_URL}/comments/movie/${movie_id}/?${queryParams.toString()}`,
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-      },
+    return read(`/comments/movie/${movie_id}?${toQuery(params)}`, () =>
+      savedData.comments(movie_id),
     );
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("API Error:", response.status, errorText);
-      throw new Error(
-        `HTTP error! status: ${response.status}, message: ${errorText}`,
-      );
-    }
-
-    return await response.json();
   },
 
   async postComment(

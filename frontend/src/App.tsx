@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -17,6 +17,13 @@ import DevelopmentRoutes from "./components/dev/DevelopmentRoutes";
 import SpinnerTest from "./components/dev/SpinnerTest";
 import GenresPage from "./components/pages/GenresPage";
 import AboutPage from "./components/pages/AboutPage";
+import SavedCopyNotice from "./components/ui/SavedCopyNotice";
+import {
+  getSourceState,
+  resolveSource,
+  subscribe,
+  useSourceState,
+} from "./services/dataSource";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -26,6 +33,15 @@ const queryClient = new QueryClient({
       retry: 1,
     },
   },
+});
+
+// Drop cached data when the data source changes, so lists never mix the two.
+let cachedGeneration = getSourceState().generation;
+subscribe(() => {
+  const { generation } = getSourceState();
+  if (generation === cachedGeneration) return;
+  cachedGeneration = generation;
+  queryClient.clear();
 });
 
 const pageVariants = {
@@ -69,6 +85,13 @@ const PageTransition: React.FC<{ children: React.ReactNode }> = ({ children }) =
 // App wrapper with location-based transitions
 const AppWithTransitions: React.FC = () => {
   const location = useLocation();
+  const { generation } = useSourceState();
+
+  // Check the API on arrival, so a sleeping server starts waking up while the
+  // visitor is still on the home page.
+  useEffect(() => {
+    resolveSource();
+  }, []);
 
   // Development routes - only available in development
   const isDevelopment = process.env.NODE_ENV === 'development';
@@ -76,7 +99,7 @@ const AppWithTransitions: React.FC = () => {
   return (
     <div className="app">
       <NavBar />
-      <main className="view-port">
+      <main className="view-port" key={generation}>
         <AnimatePresence mode="wait">
           <Routes location={location} key={location.pathname}>
             <Route path="/" element={
@@ -143,6 +166,7 @@ const AppWithTransitions: React.FC = () => {
           </Routes>
         </AnimatePresence>
       </main>
+      <SavedCopyNotice />
     </div>
   );
 };

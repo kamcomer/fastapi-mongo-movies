@@ -34,7 +34,7 @@ export interface Comment {
   _id: string;
   movie_id: string;
   name: string;
-  email: string;
+  email?: string;
   text: string;
   date: string;
 }

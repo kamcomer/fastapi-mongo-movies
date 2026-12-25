@@ -115,6 +115,12 @@ app.add_exception_handler(DatabaseError, database_error_handler)   # 500
 app.add_exception_handler(Exception, generic_exception_handler)    # 500
 ```
 
+## When the API Is Asleep or Down
+
+The API and its database run on free plans that shut down when idle. If the API doesn't answer within 4 seconds, the frontend shows a saved selection of about 950 movies from `frontend/public/saved/` and a small notice. It keeps checking the API in the background for several minutes and offers the full catalogue once the API answers. The logic is in `frontend/src/services/dataSource.ts`.
+
+To rebuild the saved files from MongoDB's official sample dataset, see `backend/scripts/export_saved_movies.py`.
+
 ## Prerequisites
 - Python `3.12+`
 - Node.js `16+` (npm)
