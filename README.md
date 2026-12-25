@@ -3,6 +3,8 @@
 Full-stack movie application with a FastAPI backend, MongoDB data access via Motor, and a React + TypeScript frontend.
 
 ## Demo
+**[Try the live app](https://react-mongo-movies-d6ao.onrender.com)**
+
 ![Frontend Demo](artifacts/frontend-demo.gif)
 
 The demo above shows navigation across the app, movie search, movie details, and scrolling to the bottom of a movie-details session.
